@@ -1,0 +1,105 @@
+name: Android
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Compilar APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Preparar firma
+        env:
+          KEYSTORE_BASE64: ${{ secrets.PAGINA_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.PAGINA_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.PAGINA_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.PAGINA_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/pagina-release.jks"
+            {
+              echo "PAGINA_KEYSTORE=$RUNNER_TEMP/pagina-release.jks"
+              echo "PAGINA_STORE_PASSWORD=$STORE_PASSWORD"
+              echo "PAGINA_KEY_ALIAS=$KEY_ALIAS"
+              echo "PAGINA_KEY_PASSWORD=$KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+            echo "Firma de release configurada."
+          else
+            echo "Sin secretos de firma: solo se compilará el APK de depuración."
+          fi
+
+      - name: Compilar
+        run: |
+          ./gradlew --no-daemon assembleDebug
+          if [ -n "${PAGINA_KEYSTORE:-}" ]; then
+            ./gradlew --no-daemon assembleRelease
+          fi
+
+      - name: Reunir APK
+        id: apk
+        run: |
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts | head -1)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/pagina-$VERSION-debug.apk"
+          if [ -f app/build/outputs/apk/release/app-release.apk ]; then
+            cp app/build/outputs/apk/release/app-release.apk "dist/pagina-$VERSION.apk"
+          else
+            cp app/build/outputs/apk/debug/app-debug.apk "dist/pagina-$VERSION.apk"
+          fi
+          ls -lh dist
+
+      - name: Subir artefactos
+        uses: actions/upload-artifact@v4
+        with:
+          name: pagina-${{ steps.apk.outputs.version }}
+          path: dist/*.apk
+          if-no-files-found: error
+
+  release:
+    name: Publicar release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Crear release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.apk
+          generate_release_notes: true
+          fail_on_unmatched_files: false
+          body: |
+            **Página** abre HTML local en Android con todos sus recursos.
+
+            - APK firmado, listo para instalar (Android 8.0+).
+            - También disponible en la [web](https://bjzr.github.io/pagina/).
+            - Cambios: consulta el [CHANGELOG](https://github.com/BJZR/pagina/blob/main/CHANGELOG.md).

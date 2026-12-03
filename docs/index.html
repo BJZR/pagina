@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Página — un visor de HTML local para Android</title>
+<meta name="description" content="Página abre archivos HTML, carpetas, ZIP y URLs en Android como si fueran nativos. Ligero, privado, sin dependencias y sin cuentas.">
+<meta name="theme-color" content="#0A0B0D">
+<meta property="og:title" content="Página — visor de HTML local para Android">
+<meta property="og:description" content="Abre HTML, carpetas y proyectos ZIP con sus CSS, módulos ES y fetch funcionando. 0.8 MB, sin cuentas, sin nube.">
+<meta property="og:type" content="website">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --bg: #0a0b0d;
+    --surface: #14161a;
+    --raised: #1b1e24;
+    --line: #262a31;
+    --text: #eef0f4;
+    --muted: #9aa0aa;
+    --dim: #6d727b;
+    --accent: #8fa8ff;
+    --accent-strong: #3659e8;
+    --danger: #ff8f8f;
+    --radius: 18px;
+    --max: 1080px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(900px 500px at 15% -10%, rgba(54,89,232,.22), transparent 60%),
+      radial-gradient(700px 420px at 90% 0%, rgba(143,168,255,.12), transparent 55%),
+      var(--bg);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { width: 100%; max-width: var(--max); margin: 0 auto; padding: 0 22px; }
+
+  header.nav {
+    position: sticky; top: 0; z-index: 20;
+    backdrop-filter: blur(14px);
+    background: rgba(10,11,13,.72);
+    border-bottom: 1px solid rgba(38,42,49,.7);
+  }
+  .nav-inner { display: flex; align-items: center; gap: 18px; height: 62px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: .2px; color: var(--text); }
+  .brand:hover { text-decoration: none; }
+  .brand svg { width: 26px; height: 26px; border-radius: 8px; }
+  .nav-links { margin-left: auto; display: flex; gap: 20px; font-size: 14px; }
+  .nav-links a { color: var(--muted); }
+  .nav-links a:hover { color: var(--text); text-decoration: none; }
+  @media (max-width: 640px) { .nav-links { display: none; } }
+
+  .hero { padding: 76px 0 56px; }
+  .hero-inner { display: grid; grid-template-columns: 1.15fr .85fr; gap: 48px; align-items: center; }
+  @media (max-width: 860px) { .hero-inner { grid-template-columns: 1fr; gap: 34px; } .hero { padding: 52px 0 36px; } }
+
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 12.5px; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--accent); font-weight: 650;
+  }
+  .eyebrow::before { content: ""; width: 22px; height: 1px; background: var(--accent); opacity: .7; }
+  h1 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(46px, 8vw, 86px);
+    line-height: .98; letter-spacing: -0.035em;
+    margin: 14px 0 18px; font-weight: 500;
+  }
+  h1 em { font-style: italic; color: var(--accent); }
+  .lede { font-size: clamp(17px, 2.2vw, 20px); color: var(--muted); max-width: 34ch; margin: 0 0 28px; }
+  .lede strong { color: var(--text); font-weight: 600; }
+
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 14px 22px; border-radius: 999px;
+    font-weight: 650; font-size: 15px; border: 1px solid transparent;
+    transition: transform .15s ease, background .15s ease, border-color .15s ease;
+  }
+  .btn:hover { text-decoration: none; transform: translateY(-1px); }
+  .btn-primary { background: var(--accent); color: #0b1020; box-shadow: 0 10px 30px rgba(143,168,255,.22); }
+  .btn-primary:hover { background: #a9bcff; }
+  .btn-ghost { border-color: var(--line); color: var(--text); background: rgba(20,22,26,.6); }
+  .btn-ghost:hover { border-color: #3a404a; background: var(--surface); }
+  .btn svg { width: 18px; height: 18px; }
+
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+  .chip {
+    font-size: 12px; color: var(--muted);
+    border: 1px solid var(--line); background: rgba(20,22,26,.55);
+    padding: 6px 11px; border-radius: 999px;
+  }
+
+  .phone {
+    justify-self: center; width: min(300px, 78vw); aspect-ratio: 9 / 18.5;
+    border-radius: 38px; border: 1px solid #2c313a;
+    background: linear-gradient(170deg, #171a20, #0c0d10);
+    box-shadow: 0 40px 90px rgba(0,0,0,.55), inset 0 0 0 6px #0a0b0d;
+    padding: 16px; position: relative; overflow: hidden;
+  }
+  .phone::before {
+    content: ""; position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+    width: 84px; height: 7px; border-radius: 99px; background: #050607; border: 1px solid #22262d;
+  }
+  .screen { height: 100%; border-radius: 26px; background: #0e1014; overflow: hidden; display: flex; flex-direction: column; }
+  .screen-top { padding: 30px 16px 12px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #191c22; }
+  .dot { width: 20px; height: 20px; border-radius: 6px; background: linear-gradient(135deg, #8aa2ff, #2f4cd8); flex: 0 0 auto; }
+  .doc-title { font-size: 11.5px; color: #c9ced8; font-weight: 600; }
+  .doc-sub { font-size: 9px; color: #6d727b; }
+  .screen-body { padding: 18px 16px; font-size: 10px; color: #aeb4bf; line-height: 1.7; }
+  .screen-body .h { font-family: Georgia, serif; color: #eef0f4; font-size: 19px; line-height: 1.15; margin: 0 0 10px; }
+  .screen-body .p { margin: 0 0 10px; }
+  .bar { height: 5px; border-radius: 9px; background: #22262e; margin: 7px 0; }
+  .bar.w80 { width: 80%; } .bar.w60 { width: 60%; } .bar.w90 { width: 90%; }
+  .swatch { display: flex; gap: 6px; margin-top: 14px; }
+  .swatch span { height: 26px; flex: 1; border-radius: 7px; background: #1a1e25; border: 1px solid #262b33; }
+  .swatch span:first-child { background: rgba(143,168,255,.18); border-color: rgba(143,168,255,.35); }
+
+  section { padding: 64px 0; border-top: 1px solid rgba(38,42,49,.6); }
+  .kicker { font-size: 12.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); font-weight: 650; }
+  h2 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(30px, 4.6vw, 44px); line-height: 1.08;
+    letter-spacing: -.02em; margin: 12px 0 16px; font-weight: 500;
+  }
+  .section-lede { color: var(--muted); max-width: 62ch; margin: 0 0 34px; font-size: 16.5px; }
+
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: linear-gradient(180deg, rgba(27,30,36,.85), rgba(18,20,25,.85));
+    border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 22px 20px; transition: border-color .18s ease, transform .18s ease;
+  }
+  .card:hover { border-color: #363d49; transform: translateY(-2px); }
+  .card .ico { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: rgba(143,168,255,.12); border: 1px solid rgba(143,168,255,.22); margin-bottom: 14px; }
+  .card .ico svg { width: 18px; height: 18px; stroke: var(--accent); fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .card h3 { margin: 0 0 6px; font-size: 15.5px; letter-spacing: -.01em; }
+  .card p { margin: 0; font-size: 13.6px; color: var(--muted); }
+
+  .steps { counter-reset: step; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  @media (max-width: 760px) { .steps { grid-template-columns: 1fr; } }
+  .step { position: relative; padding: 24px 20px 20px; border: 1px solid var(--line); border-radius: var(--radius); background: rgba(20,22,26,.55); }
+  .step::before {
+    counter-increment: step; content: "0" counter(step);
+    font-family: Georgia, serif; font-size: 13px; color: var(--accent);
+    display: block; margin-bottom: 10px; letter-spacing: .08em;
+  }
+  .step h3 { margin: 0 0 6px; font-size: 15.5px; }
+  .step p { margin: 0; color: var(--muted); font-size: 13.6px; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .9em; background: var(--raised); border: 1px solid var(--line);
+    padding: 2px 6px; border-radius: 6px; color: #cdd4e3;
+  }
+  pre {
+    background: #0c0e12; border: 1px solid var(--line); border-radius: 14px;
+    padding: 16px 18px; overflow-x: auto; font-size: 13px; line-height: 1.6;
+  }
+  pre code { background: none; border: 0; padding: 0; color: #cdd4e3; }
+
+  .privacy {
+    background: linear-gradient(135deg, rgba(54,89,232,.16), rgba(143,168,255,.05));
+    border: 1px solid rgba(143,168,255,.25); border-radius: 24px;
+    padding: 34px; display: grid; grid-template-columns: 1fr 1fr; gap: 30px;
+  }
+  @media (max-width: 760px) { .privacy { grid-template-columns: 1fr; padding: 26px; } }
+  .privacy h2 { margin-top: 6px; }
+  .privacy ul { margin: 0; padding-left: 18px; color: var(--muted); }
+  .privacy li { margin: 7px 0; }
+  .privacy li strong { color: var(--text); font-weight: 600; }
+
+  details {
+    border-bottom: 1px solid var(--line); padding: 16px 2px;
+  }
+  details summary {
+    cursor: pointer; font-weight: 600; font-size: 15.5px; list-style: none;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::after { content: "+"; color: var(--accent); font-size: 20px; line-height: 1; }
+  details[open] summary::after { content: "−"; }
+  details p { color: var(--muted); margin: 12px 0 2px; font-size: 14px; }
+
+  footer { padding: 40px 0 56px; border-top: 1px solid var(--line); color: var(--dim); font-size: 13px; }
+  .foot-inner { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; }
+  .foot-links { display: flex; gap: 18px; }
+  .foot-links a { color: var(--muted); }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top" aria-label="Página">
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <defs><linearGradient id="g" x1="4" y1="2" x2="44" y2="46" gradientUnits="userSpaceOnUse">
+          <stop stop-color="#8AA2FF"/><stop offset="1" stop-color="#2F4CD8"/>
+        </linearGradient></defs>
+        <rect width="48" height="48" rx="12" fill="url(#g)"/>
+        <g fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M19.5 17 13.5 24l6 7"/><path d="M28.5 17l6 7-6 7"/>
+        </g>
+      </svg>
+      Página
+    </a>
+    <nav class="nav-links">
+      <a href="#funciones">Funciones</a>
+      <a href="#como">Cómo funciona</a>
+      <a href="#privacidad">Privacidad</a>
+      <a href="#faq">Dudas</a>
+      <a href="https://github.com/BJZR/pagina">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="wrap hero-inner">
+      <div>
+        <span class="eyebrow">Visor de HTML local · Android</span>
+        <h1>Abre tu HTML <em>como si fuera nativo</em>.</h1>
+        <p class="lede">
+          Página abre archivos, carpetas y proyectos ZIP con sus CSS, imágenes,
+          <strong>módulos ES y fetch</strong> funcionando. Sin cuentas, sin nube y sin
+          convertir tu móvil en un navegador.
+        </p>
+        <div class="cta">
+          <a class="btn btn-primary" href="pagina-1.0.0.apk" download>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
+            Descargar APK
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/BJZR/pagina">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5A11.5 11.5 0 0 0 .5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.34-1.3-1.7-1.3-1.7-1.05-.72.08-.7.08-.7 1.17.08 1.79 1.2 1.79 1.2 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.7 5.4-5.27 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.2.67.8.56A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5Z"/></svg>
+            Código en GitHub
+          </a>
+        </div>
+        <div class="meta">
+          <span class="chip">Android 8.0+</span>
+          <span class="chip">~0.8 MB</span>
+          <span class="chip">Cero dependencias</span>
+          <span class="chip">Sin anuncios</span>
+          <span class="chip">MIT</span>
+        </div>
+      </div>
+
+      <div class="phone" aria-hidden="true">
+        <div class="screen">
+          <div class="screen-top">
+            <div class="dot"></div>
+            <div>
+              <div class="doc-title">Mi proyecto</div>
+              <div class="doc-sub">127.0.0.1 · servidor privado</div>
+            </div>
+          </div>
+          <div class="screen-body">
+            <p class="h">Una página, todos sus recursos.</p>
+            <p class="p">CSS, imágenes, fuentes y módulos ES cargan exactamente igual que en un servidor real.</p>
+            <div class="bar w90"></div>
+            <div class="bar w80"></div>
+            <div class="bar w60"></div>
+            <div class="swatch"><span></span><span></span><span></span></div>
+            <p class="p" style="margin-top:16px">Lector, modo oscuro, búsqueda y consola, sin salir de la página.</p>
+            <div class="bar w80"></div>
+            <div class="bar w60"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="funciones">
+    <div class="wrap">
+      <span class="kicker">Lo que hace distinto</span>
+      <h2>Un visor que entiende proyectos, no solo archivos.</h2>
+      <p class="section-lede">
+        La mayoría de los visores abren el HTML y se rompen en cuanto la página pide un módulo,
+        un JSON o una ruta absoluta. Página detecta lo que necesita y se adapta.
+      </p>
+      <div class="grid">
+        <article class="card">
+          <div class="ico"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h7"/></svg></div>
+          <h3>Servidor local inteligente</h3>
+          <p>Si hay módulos ES, fetch, workers o rutas absolutas, levanta un HTTP en 127.0.0.1. Si no, abre el archivo directamente.</p>
+        </article>
+        <article class="card">
+          <div class="ico"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></div>
+          <h3>Carpetas, ZIP y content://</h3>
+          <p>Elige una carpeta del sistema, un ZIP con todo el proyecto o un archivo compartido por otra app. Sin copiar nada a mano.</p>
+        </article>
+        <article class="card">
+          <div class="ico"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3z"/><path d="M3 9h18"/><path d="M7 13h6"/></svg></div>
+          <h3>Abre desde «Abrir con»</h3>
+          <p>Aparece en el menú de cualquier gestor de archivos para .html, .htm y .xhtml, también cuando el MIME no viene informado.</p>
+        </article>
+        <article class="card">
+          <div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3v18M5 10l7-7 7 7"/></svg></div>
+          <h3>Modo lector</h3>
+          <p>Extrae el texto y lo presenta limpio, con tipografía cómoda. Ideal para artículos y documentación guardada.</p>
+        </article>
+        <article class="card">
+          <div class="ico"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg></div>
+          <h3>Oscuro que respeta el contenido</h3>
+          <p>Invierte solo las páginas claras y deja intactas imágenes y vídeo. Auto, siempre o nunca, por página.</p>
+        </article>
+        <article class="card">
+          <div class="ico"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="m8 10 2 2-2 2M13 14h4"/></svg></div>
+          <h3>Consola y código fuente</h3>
+          <p>Captura errores de JavaScript y recursos que fallan. Consulta el HTML tal y como está en disco, sin adornos.</p>
+        </article>
+        <article class="card">
+          <div class="ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></div>
+          <h3>Buscar y detalles</h3>
+          <p>Encuentra texto con contador de coincidencias y revisa título, charset, tamaño, archivos y recursos ausentes.</p>
+        </article>
+        <article class="card">
+          <div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg></div>
+          <h3>Compartir de verdad</h3>
+          <p>Comparte el HTML suelto o el proyecto completo en ZIP mediante un FileProvider propio, sin permisos de almacenamiento.</p>
+        </article>
+        <article class="card">
+          <div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.4 8.3 8 9 4.6-.7 8-4 8-9V6Z"/><path d="m9 12 2 2 4-4"/></svg></div>
+          <h3>Privado por diseño</h3>
+          <p>El servidor solo escucha en loopback y exige un token aleatorio por sesión. Sin analítica y sin cuentas.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="como">
+    <div class="wrap">
+      <span class="kicker">Cómo funciona</span>
+      <h2>Tres pasos. Ni configuración ni permisos raros.</h2>
+      <div class="steps">
+        <div class="step">
+          <h3>Abre el archivo</h3>
+          <p>Desde «Abrir con», el selector de Página o una URL. También puedes elegir la carpeta completa del proyecto.</p>
+        </div>
+        <div class="step">
+          <h3>Página inspecciona</h3>
+          <p>Lee el HTML, detecta módulos, fetch, rutas absolutas y recursos. Decide entre <code>file://</code> o servidor propio.</p>
+        </div>
+        <div class="step">
+          <h3>Disfruta la página</h3>
+          <p>CSS, fuentes, imágenes y scripts cargan como en producción. Al cerrar, el servidor y su token desaparecen.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="privacy" id="privacidad">
+        <div>
+          <span class="kicker">Privacidad</span>
+          <h2>Tu HTML no sale del móvil.</h2>
+          <p style="color:var(--muted);margin:0">
+            Página no tiene servidores propios, ni registro, ni telemetría. Lo único que hace por red
+            es cargar la dirección que tú escribas y servir tus archivos a tu propio WebView.
+          </p>
+        </div>
+        <ul>
+          <li><strong>Loopback y token:</strong> el servidor escucha en <code>127.0.0.1</code> con una ruta secreta por sesión.</li>
+          <li><strong>Sin permisos de almacenamiento:</strong> usa el selector del sistema (SAF) y URIs temporales.</li>
+          <li><strong>Solo lectura:</strong> Página nunca modifica tus archivos.</li>
+          <li><strong>Datos locales:</strong> ajustes y recientes viven en el almacenamiento privado de la app.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <span class="kicker">Dudas frecuentes</span>
+      <h2>Lo que suele preguntarse.</h2>
+      <details>
+        <summary>¿Es un navegador?</summary>
+        <p>No. Es un visor de documentos HTML. No tiene pestañas, historial web ni sincronización. Su objetivo es abrir tus páginas locales con todos sus recursos.</p>
+      </details>
+      <details>
+        <summary>¿Por qué a veces tarda un segundo en abrir?</summary>
+        <p>Cuando la página necesita un origen HTTP, Página crea un servidor local, elige un puerto libre y valida el proyecto. Es cuestión de milisegundos; en páginas estáticas ni siquiera ocurre.</p>
+      </details>
+      <details>
+        <summary>¿Funciona sin conexión?</summary>
+        <p>Sí. Todo el contenido local se sirve desde el propio dispositivo. Solo necesitas red si abres una URL externa.</p>
+      </details>
+      <details>
+        <summary>¿Puedo abrir un proyecto con <code>node_modules</code> o miles de archivos?</summary>
+        <p>Sí, aunque el inspector limita el análisis para no bloquear la interfaz. El servidor sirve cualquier archivo bajo la raíz que elijas, con protección contra traversal.</p>
+      </details>
+      <details>
+        <summary>¿Dónde están los ajustes?</summary>
+        <p>En el menú «⋯» de la página: tema, oscuro de página, servidor (auto/siempre/nunca), JavaScript, zoom, enlaces externos, pantalla encendida y borrado de recientes.</p>
+      </details>
+      <details>
+        <summary>¿Cómo compilo el APK?</summary>
+        <p>Con Gradle: <code>./gradlew assembleDebug</code>. También hay un script manual con <code>aapt2</code>, <code>kotlinc</code>, <code>d8</code> y <code>apksigner</code> en <a href="https://github.com/BJZR/pagina#compilar">el README</a>.</p>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot-inner">
+    <span>Página 1.0 · Hecho con Kotlin y el framework de Android.</span>
+    <div class="foot-links">
+      <a href="https://github.com/BJZR/pagina">Código</a>
+      <a href="https://github.com/BJZR/pagina/releases">Releases</a>
+      <a href="https://github.com/BJZR/pagina/blob/main/LICENSE">MIT</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
