@@ -17,7 +17,7 @@ class Prefs(context: Context) {
 
     /** auto | on | off */
     var pageDark: String
-        get() = sp.getString("pageDark", "auto") ?: "auto"
+        get() = sp.getString("pageDark", "off") ?: "off"
         set(value) = sp.edit().putString("pageDark", value).apply()
 
     /** auto | always | never */

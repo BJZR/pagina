@@ -758,7 +758,7 @@ class MainActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
         )
-        view.setBackgroundColor(palette.bg)
+        view.setBackgroundColor(android.graphics.Color.WHITE)
         view.settings.apply {
             javaScriptEnabled = prefs.javaScript
             domStorageEnabled = true
