@@ -17,6 +17,7 @@ import android.text.InputType
 import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -116,6 +117,9 @@ class MainActivity : Activity() {
     internal val logs = ArrayList<PageLog>()
 
     private val ui = Handler(Looper.getMainLooper())
+    private var volUpDown = false
+    private var volDownDown = false
+    private var comboFired = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         prefs = Prefs(this)
@@ -240,10 +244,37 @@ class MainActivity : Activity() {
         goBack()
     }
 
+    // Combinación secreta: volumen arriba + volumen abajo = abrir opciones.
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) volUpDown = true
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) volDownDown = true
+        if (volUpDown && volDownDown && !comboFired) {
+            comboFired = true
+            openActions()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
+            volUpDown = false
+            comboFired = false
+            if (volDownDown) return true
+        }
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            volDownDown = false
+            comboFired = false
+            if (volUpDown) return true
+        }
+        return super.onKeyUp(keyCode, event)
+    }
+
     // ---------------------------------------------------------------- layout
 
     private fun buildUi() {
-        root = FrameLayout(this).apply { setBackgroundColor(palette.bg) }
+        // Interfaz mínima: la página ocupa todo. Opciones = VOL_UP + VOL_DOWN.
+        root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         setContentView(root)
 
         home = HomeView(this, palette, object : HomeView.Listener {
@@ -273,7 +304,7 @@ class MainActivity : Activity() {
 
         pageHost = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(palette.bg)
+            setBackgroundColor(Color.BLACK)
             visibility = View.GONE
         }
         topBar = buildTopBar()
@@ -284,7 +315,7 @@ class MainActivity : Activity() {
             )
         }
         errorHost = FrameLayout(this).apply {
-            setBackgroundColor(palette.bg)
+            setBackgroundColor(Color.BLACK)
             visibility = View.GONE
         }
         webHost.addView(errorHost, FrameLayout.LayoutParams(
@@ -292,6 +323,11 @@ class MainActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT
         ))
         findBar = buildFindBar()
+
+        // Barra, loading y buscador se crean por compatibilidad pero no se muestran.
+        topBar.visibility = View.GONE
+        loading.visibility = View.GONE
+        findBar.visibility = View.GONE
 
         pageHost.addView(topBar, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -311,7 +347,7 @@ class MainActivity : Activity() {
         ))
 
         busyHost = FrameLayout(this).apply {
-            setBackgroundColor(palette.bg)
+            setBackgroundColor(0xCC000000.toInt())
             visibility = View.GONE
             isClickable = true
         }
@@ -327,7 +363,7 @@ class MainActivity : Activity() {
             indeterminateTintList = ColorStateList.valueOf(palette.accent)
             layoutParams = LinearLayout.LayoutParams(dp(28), dp(28))
         })
-        busyText = textView("Abriendo…", 13f, palette.muted, Faces.medium).apply {
+        busyText = textView("Abriendo…", 13f, Color.WHITE, Faces.medium).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(14), 0, 0)
         }
@@ -461,33 +497,40 @@ class MainActivity : Activity() {
                 @Suppress("DEPRECATION")
                 bottom = insets.systemWindowInsetBottom
             }
-            view.setPadding(0, top, 0, 0)
-            homeHost.setPadding(0, 0, 0, bottom)
-            findBar.setPadding(dp(10), dp(6), dp(6), dp(6) + bottom)
+            // En modo página: contenido a pantalla completa. En home mantenemos insets.
+            homeHost.setPadding(0, top, 0, bottom)
+            view.setPadding(0, 0, 0, 0)
             insets
         }
         root.requestApplyInsets()
     }
 
     private fun applyBars() {
-        window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = Color.TRANSPARENT
+        // Pantalla completa: solo el HTML visible.
+        window.statusBarColor = Color.BLACK
+        window.navigationBarColor = Color.BLACK
         if (Build.VERSION.SDK_INT >= 30) {
             window.setDecorFitsSystemWindows(false)
-            val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            window.insetsController?.setSystemBarsAppearance(
-                if (palette.dark) 0 else light,
-                light
-            )
+            window.insetsController?.let { ctrl ->
+                ctrl.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
+                ctrl.systemBarsBehavior =
+                    WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
         } else {
             @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility = if (palette.dark) {
-                0
-            } else {
-                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-            }
+            window.decorView.systemUiVisibility =
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                    View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyBars()
     }
 
     // ---------------------------------------------------------------- intents & pickers

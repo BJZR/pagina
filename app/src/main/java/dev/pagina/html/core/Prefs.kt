@@ -15,9 +15,13 @@ class Prefs(context: Context) {
         get() = sp.getString("theme", "system") ?: "system"
         set(value) = sp.edit().putString("theme", value).apply()
 
-    /** auto | on | off */
+    /** auto | on | off - por defecto off para no alterar el diseño original */
     var pageDark: String
-        get() = sp.getString("pageDark", "off") ?: "off"
+        get() = when (sp.getString("pageDark", "off")) {
+            "on" -> "on"
+            "off" -> "off"
+            else -> "off"
+        }
         set(value) = sp.edit().putString("pageDark", value).apply()
 
     /** auto | always | never */
