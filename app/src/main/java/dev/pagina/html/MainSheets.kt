@@ -284,7 +284,8 @@ fun MainActivity.openSettings() {
     val serveOptions = listOf("Auto", "Siempre", "Nunca")
     val serveValues = listOf("auto", "always", "never")
 
-    sheets.show("Ajustes", "Todo se guarda solo en este dispositivo") { body ->
+    var close: (() -> Unit)? = null
+    val dialog = sheets.show("Ajustes", "Todo se guarda solo en este dispositivo") { body ->
         body.addView(label("Tema de la app", palette))
         body.addView(segmented(themes, themeValues.indexOf(prefs.theme).coerceAtLeast(0), palette) {
             prefs.theme = themeValues[it]
@@ -337,6 +338,15 @@ fun MainActivity.openSettings() {
                 window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
         })
+        body.addView(switchRow(
+            "Contenido bajo la cámara",
+            "Extiende el HTML por debajo del notch; desactívalo si tapa algo",
+            prefs.showUnderCutout, palette
+        ) { enabled ->
+            prefs.showUnderCutout = enabled
+            applyBars()
+            snack(if (enabled) "La página ocupa toda la pantalla" else "Contenido bajo la cámara desactivado")
+        })
 
         body.addView(space(10))
         val zoomTitle = textView("Zoom de texto · ${prefs.textZoom}%", 14.5f, palette.text, Faces.medium)
@@ -385,9 +395,19 @@ fun MainActivity.openSettings() {
 
         body.addView(space(16))
         body.addView(sheetAction("Listo", palette.accent, palette.onAccent) {
+            close?.invoke()
             snack("Ajustes guardados")
         })
+        body.addView(space(10))
+        body.addView(actionRow(
+            R.drawable.ic_close, "Salir de Página",
+            "Cierra el visor por completo", palette
+        ) {
+            close?.invoke()
+            finishAndRemoveTask()
+        })
     }
+    close = { dialog.dismiss() }
 }
 
 // ---------------------------------------------------------------- consola

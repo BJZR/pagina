@@ -152,6 +152,10 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        // Evita que una tecla perdida deje la combinación "pegada".
+        volUpDown = false
+        volDownDown = false
+        comboFired = false
         web?.onPause()
         super.onPause()
     }
@@ -500,13 +504,33 @@ class MainActivity : Activity() {
             // En modo página: contenido a pantalla completa. En home mantenemos insets.
             homeHost.setPadding(0, top, 0, bottom)
             view.setPadding(0, 0, 0, 0)
+            if (prefs.showUnderCutout) {
+                pageHost.setPadding(0, 0, 0, 0)
+            } else {
+                pageHost.setPadding(0, top, 0, 0)
+            }
             insets
         }
         root.requestApplyInsets()
     }
 
-    private fun applyBars() {
+    private fun applyCutoutMode() {
+        if (Build.VERSION.SDK_INT >= 28) {
+            val mode = if (prefs.showUnderCutout) {
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            } else {
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER
+            }
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = mode
+            }
+        }
+        root.requestApplyInsets()
+    }
+
+    internal fun applyBars() {
         // Pantalla completa: solo el HTML visible.
+        applyCutoutMode()
         window.statusBarColor = Color.BLACK
         window.navigationBarColor = Color.BLACK
         if (Build.VERSION.SDK_INT >= 30) {

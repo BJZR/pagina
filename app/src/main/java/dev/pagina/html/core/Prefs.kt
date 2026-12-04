@@ -44,4 +44,9 @@ class Prefs(context: Context) {
     var showHomeOnLaunch: Boolean
         get() = sp.getBoolean("homeOnLaunch", true)
         set(value) = sp.edit().putBoolean("homeOnLaunch", value).apply()
+
+    /** Extiende el contenido por debajo del notch/cámara frontal. */
+    var showUnderCutout: Boolean
+        get() = sp.getBoolean("showUnderCutout", true)
+        set(value) = sp.edit().putBoolean("showUnderCutout", value).apply()
 }

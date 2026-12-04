@@ -31,11 +31,15 @@ class MaxHeightScrollView(context: Context) : ScrollView(context) {
  */
 class Sheet(private val activity: Activity, private val palette: Palette) {
 
+    private var current: Dialog? = null
+
     fun show(
         title: String?,
         subtitle: String?,
         content: (LinearLayout) -> Unit
     ): Dialog {
+        // Evita apilar hojas (podía dejar la pantalla bloqueada).
+        current?.takeIf { it.isShowing }?.dismiss()
         val dialog = Dialog(activity, R.style.Pagina_Dialog)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
 
@@ -104,6 +108,7 @@ class Sheet(private val activity: Activity, private val palette: Palette) {
         }
 
         dialog.setContentView(panel)
+        dialog.setCanceledOnTouchOutside(true)
         dialog.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -116,14 +121,30 @@ class Sheet(private val activity: Activity, private val palette: Palette) {
                 height = ViewGroup.LayoutParams.WRAP_CONTENT
             }
         }
+        dialog.setOnDismissListener {
+            if (current === dialog) current = null
+        }
+        current = dialog
         dialog.show()
-        dialog.window?.setLayout(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-        dialog.window?.navigationBarColor = Color.TRANSPARENT
-        if (android.os.Build.VERSION.SDK_INT >= 30) {
-            dialog.window?.setDecorFitsSystemWindows(false)
+        // Mantener compatibilidad con modo inmersivo de la actividad para evitar
+        // congelamientos/bloqueos de input al abrir la hoja.
+        dialog.window?.let { w ->
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                w.insetsController?.let { ctrl ->
+                    ctrl.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
+                    ctrl.systemBarsBehavior =
+                        android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                w.decorView.systemUiVisibility =
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                        View.SYSTEM_UI_FLAG_FULLSCREEN or
+                        View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                        View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                        View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                        View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            }
         }
         return dialog
     }

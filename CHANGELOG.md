@@ -5,6 +5,25 @@ Todas las versiones notables de Página.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.0.1] — 2026-12-03
+
+### Corregido
+
+- La página se mostraba en negro al abrir: el WebView ya no usa el fondo oscuro
+  de la app y el modo oscuro de página viene desactivado por defecto.
+- Las hojas de menú podían congelar la pantalla: se evita apilar diálogos y se
+  mantiene la compatibilidad con el modo inmersivo.
+- El botón «Listo» de Ajustes ahora cierra la hoja correctamente.
+
+### Cambiado
+
+- Modo visor puro: solo el HTML a pantalla completa, sin barra superior,
+  indicador de carga ni buscador permanente.
+- Las opciones se abren con **Volumen arriba + Volumen abajo**.
+- Nueva opción **Contenido bajo la cámara** para extender el HTML por debajo
+  del notch.
+- Nueva opción **Salir de Página** al final de Ajustes.
+
 ## [1.0.0] — 2026-12-03
 
 ### Añadido
@@ -32,4 +51,5 @@ el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
   (`tools/build.sh`).
 - 34 pruebas del núcleo en JVM (`tools/selftest.sh`).
 
+[1.0.1]: https://github.com/BJZR/pagina/releases/tag/v1.0.1
 [1.0.0]: https://github.com/BJZR/pagina/releases/tag/v1.0.0
